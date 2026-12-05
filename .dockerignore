@@ -1,0 +1,7 @@
+.git
+target
+dashboard/node_modules
+dashboard/dist
+.local
+.env
+.env.*

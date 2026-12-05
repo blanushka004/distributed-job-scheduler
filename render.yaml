@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: distributed-job-scheduler
+    runtime: docker
+    plan: free
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: BIND_ADDRESS
+        value: 0.0.0.0
+      - key: APP_HOSTED
+        value: "true"
+      - key: APP_PASSWORD
+        sync: false
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: SCHEDULER_ENABLED
+        value: "true"
+      - key: WORKER_ENABLED
+        value: "true"
+      - key: SCHEDULER_POLL_MS
+        value: "1500"
+      - key: WORKER_POLL_MS
+        value: "1000"
+      - key: WORKER_RECOVERY_POLL_MS
+        value: "1000"
+      - key: JAVA_TOOL_OPTIONS
+        value: "-XX:MaxRAMPercentage=55 -XX:+ExitOnOutOfMemoryError"
