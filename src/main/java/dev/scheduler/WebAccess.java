@@ -1,5 +1,6 @@
 package dev.scheduler;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -22,6 +23,7 @@ class WebAccess {
                                       @Value("${app.hosted:false}") boolean hosted) throws Exception {
         if (hosted) {
             http.authorizeHttpRequests(auth -> auth
+                    .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                     .requestMatchers("/actuator/health").permitAll()
                     .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())
