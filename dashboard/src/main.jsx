@@ -4,43 +4,64 @@ import { Activity, CalendarClock, Clock3, Layers3, Play, Plus, X } from 'lucide-
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import './style.css';
 
-async function api(path, options) {
+const apiUnavailable = 'The scheduling API is unavailable. It may be starting up.';
+const apiTimeout = 'The scheduling API is taking longer than expected.';
+
+async function api(path, options = {}) {
+  const { signal: parentSignal, ...request } = options;
+  const timeout = AbortSignal.timeout(8000);
+  const signal = parentSignal ? AbortSignal.any([parentSignal, timeout]) : timeout;
   const headers = { 'Content-Type': 'application/json' };
-  if (options?.method && options.method !== 'GET') {
-    const csrf = await api('/csrf');
+  if (request.method && request.method !== 'GET') {
+    const csrf = await api('/csrf', { signal });
     if (csrf.token) headers[csrf.headerName] = csrf.token;
   }
-  const response = await fetch('/api' + path, { ...options, headers });
-  if (response.status >= 500 || (response.status === 404 && !response.headers.get('content-type')?.includes('json'))) {
-    throw new Error('The scheduling API is unavailable. Try again once the backend is online.');
+  try {
+    const response = await fetch('/api' + path, { ...request, headers, signal });
+    if (response.status === 204) return null;
+    const isJson = response.headers.get('content-type')?.includes('json');
+    if (response.status >= 500 || (!isJson && (response.ok || response.status === 404))) {
+      throw new Error(apiUnavailable);
+    }
+    if (response.status === 401) {
+      throw new Error('Sign in with your scheduler operator account to continue.');
+    }
+    const body = isJson ? await response.json() : null;
+    if (!response.ok) throw new Error(body?.message || `Request failed (${response.status})`);
+    return body;
+  } catch (error) {
+    if (parentSignal?.aborted) throw error;
+    if (timeout.aborted) throw new Error(apiTimeout);
+    if (error instanceof TypeError) throw new Error(apiUnavailable);
+    throw error;
   }
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || `Request failed (${response.status})`);
-  }
-  return response.status === 204 ? null : response.json();
 }
 
 function useResource(path) {
   const [resource, setResource] = useState({ path, data: null, error: '' });
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     let timer;
+    let failures = 0;
     async function refresh() {
       try {
-        const data = await api(path);
-        if (active) setResource({ path, data, error: '' });
+        const data = await api(path, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        failures = 0;
+        setResource({ path, data, error: '' });
       } catch (error) {
-        if (active) setResource(previous => ({
+        if (controller.signal.aborted) return;
+        failures++;
+        setResource(previous => ({
           path, data: previous.path === path ? previous.data : null, error: error.message
         }));
-      } finally {
-        if (active) timer = setTimeout(refresh, 1500);
       }
+      const delay = failures ? Math.min(30000, 5000 * 2 ** (failures - 1)) : 1500;
+      timer = setTimeout(refresh, delay);
     }
     refresh();
-    return () => { active = false; clearTimeout(timer); };
+    return () => { controller.abort(); clearTimeout(timer); };
   }, [path, revision]);
   return {
     ...(resource.path === path ? resource : { data: null, error: '' }),
@@ -67,7 +88,7 @@ function PageHeading({ title, description, children }) {
   return <header className="page-heading"><div><h1>{title}</h1><p>{description}</p></div>{children}</header>;
 }
 
-function DataPanel({ title, columns, data, error, empty, icon: Icon, children, pagination }) {
+function DataPanel({ title, columns, data, error, empty, icon: Icon, children, pagination, onRetry }) {
   return <section className="panel" aria-label={title}>
     <div className="panel-heading"><h2>{title}</h2><span className="meta">All times UTC</span></div>
     {error && <p className="error" role="alert">{error}</p>}
@@ -76,7 +97,8 @@ function DataPanel({ title, columns, data, error, empty, icon: Icon, children, p
       <tbody>{children}</tbody>
     </table></div> : <div className="empty">
       <span className="empty-icon"><Icon size={22} /></span>
-      <p>{data ? empty : error ? 'Waiting for the API' : 'Loading…'}</p>
+      <p>{error ? 'Live data is temporarily unavailable' : data ? empty : 'Loading…'}</p>
+      {error && onRetry && <button onClick={onRetry}>Retry now</button>}
     </div>}
     {pagination}
   </section>;
@@ -196,7 +218,7 @@ function SchedulePage() {
       <button className="primary" onClick={() => setShowForm(true)}><Plus size={18} /> New schedule</button>
     </PageHeading>
     <DataPanel title="Schedule inventory" columns={['Schedule', 'Timing', 'Next run', 'Status', 'Actions']}
-      data={data} error={actionError || error} empty="No schedules yet" icon={CalendarClock}
+      data={data} error={actionError || error} onRetry={reload} empty="No schedules yet" icon={CalendarClock}
       pagination={<Pagination before={before} data={data} change={value => setParams(value ? { before: value } : {})} />}>
       {data?.map(item => <tr key={item.id}>
         <td><Link className="row-title" to={`/runs?scheduleId=${item.id}`}>{item.name}</Link>
@@ -221,7 +243,7 @@ function RunsPage() {
   const [params, setParams] = useSearchParams();
   const scheduleId = Number(params.get('scheduleId') || 0);
   const before = params.get('before') || '';
-  const { data, error } = useResource(`/runs?scheduleId=${scheduleId}&before=${Number(before)}`);
+  const { data, error, reload } = useResource(`/runs?scheduleId=${scheduleId}&before=${Number(before)}`);
   function change(value) {
     const next = new URLSearchParams(params);
     if (value) next.set('before', value);
@@ -234,7 +256,7 @@ function RunsPage() {
       {scheduleId > 0 && <Link className="button" to="/runs">Show all runs</Link>}
     </PageHeading>
     <DataPanel title="Execution history" columns={['Run', 'Scheduled time', 'Status', 'Attempt', 'Current worker', 'Retry at']}
-      data={data} error={error} empty="No runs yet" icon={Activity}
+      data={data} error={error} onRetry={reload} empty="No runs yet" icon={Activity}
       pagination={<Pagination before={before} data={data} change={change} />}>
       {data?.map(run => <tr key={run.id}>
         <td><Link className="row-title" to={`/runs/${run.id}`}>{run.name}</Link>
@@ -249,7 +271,7 @@ function RunsPage() {
 
 function RunDetail() {
   const { id } = useParams();
-  const { data: run, error } = useResource(`/runs/${encodeURIComponent(id)}`);
+  const { data: run, error, reload } = useResource(`/runs/${encodeURIComponent(id)}`);
   const timeline = run ? [
     { key: 'queued', title: 'Run queued', time: run.created_at, note: label(run.trigger_type) },
     ...run.attempts.flatMap(attempt => [
@@ -296,7 +318,7 @@ function RunDetail() {
         <div className="panel-heading"><h2>Committed result</h2><span className="meta">Attempt {run.result.attempt_token}</span></div>
         <pre>{JSON.stringify(run.result.body, null, 2)}</pre>
       </section>}
-    </> : !error && <p>Loading…</p>}
+    </> : error ? <button onClick={reload}>Retry now</button> : <p>Loading…</p>}
   </>;
 }
 
