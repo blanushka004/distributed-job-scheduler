@@ -136,6 +136,10 @@ The repository includes a [Render Blueprint](https://render.com/docs/infrastruct
 
 Render's free web service sleeps after inactivity. Polling the database does not keep the web service awake, and jobs cannot execute while its process is asleep. They resume according to the configured missed-run policies. This profile runs one scheduler and one worker alongside the API. Use the local or Compose topology to demonstrate multi-process failover. For continuous execution, run that topology on an always-on VM or a plan with dedicated worker compute. [Render free-tier behavior](https://render.com/docs/free)
 
+### Vercel frontend
+
+Import the repository in Vercel with the root directory set to `dashboard` and the Vite preset. The frontend proxies `/api` to the Render service in `dashboard/vercel.json`. If Render assigns a different hostname, update that rewrite. Creating schedules and browsing run data require a running backend.
+
 ## Verification
 
 GitHub Actions builds React and Java, runs the integration harness against PostgreSQL, and builds the Docker image on pushes. The integration harness drives real JVM processes and uses process signals for the stale-worker and crash scenarios. The latest local 1,000-run benchmark before the hosted packaging change finished in 21.7 seconds with zero duplicate committed results.

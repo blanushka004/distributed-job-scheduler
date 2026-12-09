@@ -11,6 +11,9 @@ async function api(path, options) {
     if (csrf.token) headers[csrf.headerName] = csrf.token;
   }
   const response = await fetch('/api' + path, { ...options, headers });
+  if (response.status >= 500 || (response.status === 404 && !response.headers.get('content-type')?.includes('json'))) {
+    throw new Error('The scheduling API is unavailable. Try again once the backend is online.');
+  }
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
     throw new Error(error.message || `Request failed (${response.status})`);
