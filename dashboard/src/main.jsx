@@ -12,11 +12,11 @@ async function api(path, options = {}) {
   const timeout = AbortSignal.timeout(8000);
   const signal = parentSignal ? AbortSignal.any([parentSignal, timeout]) : timeout;
   const headers = { 'Content-Type': 'application/json' };
-  if (request.method && request.method !== 'GET') {
-    const csrf = await api('/csrf', { signal });
-    if (csrf.token) headers[csrf.headerName] = csrf.token;
-  }
   try {
+    if (request.method && request.method !== 'GET') {
+      const csrf = await api('/csrf', { signal });
+      if (csrf.token) headers[csrf.headerName] = csrf.token;
+    }
     const response = await fetch('/api' + path, { ...request, headers, signal });
     if (response.status === 204) return null;
     const isJson = response.headers.get('content-type')?.includes('json');
