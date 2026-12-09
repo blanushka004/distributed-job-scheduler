@@ -10,7 +10,7 @@ services:
       - key: APP_HOSTED
         value: "true"
       - key: APP_PASSWORD
-        sync: false
+        generateValue: true
       - key: DB_URL
         sync: false
       - key: DB_USER

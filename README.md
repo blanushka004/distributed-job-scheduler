@@ -131,7 +131,7 @@ The output reports kill-to-takeover time, p95 scheduling delay (scheduled time t
 The repository includes a [Render Blueprint](https://render.com/docs/infrastructure-as-code) for one free Docker web service and uses [Neon](https://neon.com/) for PostgreSQL. The Docker image serves the React dashboard and Java API from one origin. Hosted mode protects the dashboard and API with operator authentication and requires a CSRF token on writes. The public health endpoint exposes status only.
 
 1. Create an empty Neon database and connect the GitHub repository in Render as a Blueprint.
-2. Enter `DB_URL` as a JDBC URL such as `jdbc:postgresql://YOUR_NEON_HOST/neondb?sslmode=require`. Supply `DB_USER` and `DB_PASSWORD` from Neon and set a strong `APP_PASSWORD` of 16–72 UTF-8 bytes. The operator username defaults to `operator`.
+2. Enter `DB_URL` as a JDBC URL such as `jdbc:postgresql://YOUR_NEON_HOST/neondb?sslmode=require`. Supply `DB_USER` and `DB_PASSWORD` from Neon. Render generates `APP_PASSWORD` for a new service. Retrieve it from the Render service’s Environment tab and sign in as `operator`.
 3. When the service is healthy, open its HTTPS URL and sign in. Use synthetic statement data in the hosted demo.
 
 Render's free web service sleeps after inactivity. Polling the database does not keep the web service awake, and jobs cannot execute while its process is asleep. They resume according to the configured missed-run policies. This profile runs one scheduler and one worker alongside the API. Use the local or Compose topology to demonstrate multi-process failover. For continuous execution, run that topology on an always-on VM or a plan with dedicated worker compute. [Render free-tier behavior](https://render.com/docs/free)
