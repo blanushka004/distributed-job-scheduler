@@ -138,7 +138,18 @@ Render's free web service sleeps after inactivity. Polling the database does not
 
 ### Vercel frontend
 
-Import the repository in Vercel with the root directory set to `dashboard` and the Vite preset. The frontend proxies `/api` to the Render service in `dashboard/vercel.json`. If Render assigns a different hostname, update that rewrite. Creating schedules and browsing run data require a running backend.
+Import the repository in Vercel with the root directory set to `dashboard` and the Vite preset. Set the Vercel build environment variable `BACKEND_ORIGIN` to the backend's HTTPS origin, for example `https://scheduler-api.example.com`. Redeploy after changing it. The frontend sends `/api` requests through Vercel to that origin. Database credentials and the operator password belong only on the backend.
+
+## VM backend
+
+Use this deployment for a backend that keeps polling while the VM is running. It starts two schedulers, two workers, a Spring Boot API, and PostgreSQL with a persistent Docker volume. Caddy terminates HTTPS and exposes the API and health check. PostgreSQL has no published port.
+
+1. On a Linux VM with Docker Compose, clone this repository. Point a DNS hostname such as `scheduler-api.example.com` to the VM, and permit inbound TCP 80 and 443.
+2. On the VM, set `BACKEND_HOST` to that hostname, set a strong `DB_PASSWORD`, and set an `APP_PASSWORD` of 16–72 UTF-8 bytes. Put the values in a private `.env` file in the repository root and restrict it to the deployment user.
+3. Run `docker compose -f compose.vm.yaml up -d --build`. Check `https://<BACKEND_HOST>/actuator/health` before connecting Vercel.
+4. Set Vercel's `BACKEND_ORIGIN` to `https://<BACKEND_HOST>` and redeploy the dashboard. Verify that `/api/schedules` through Vercel challenges unauthenticated callers. To begin an operator session, open `/api/csrf` on the Vercel domain and sign in as `operator`, then open the dashboard on the same domain.
+
+Back up PostgreSQL separately before upgrading or replacing the VM. This single-VM topology recovers from individual worker failures and relies on the VM and disk staying available.
 
 ## Verification
 

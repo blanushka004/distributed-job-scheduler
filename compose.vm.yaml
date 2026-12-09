@@ -1,0 +1,63 @@
+x-backend: &backend
+  image: job-scheduler-vm:local
+  build: .
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-database-env: &database-env
+  DB_URL: jdbc:postgresql://postgres:5432/scheduler
+  DB_USER: scheduler
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the deployment environment}
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: scheduler
+      POSTGRES_USER: scheduler
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the deployment environment}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "scheduler", "-d", "scheduler"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  api:
+    <<: *backend
+    environment:
+      <<: *database-env
+      BIND_ADDRESS: 0.0.0.0
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+      APP_HOSTED: "true"
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in the deployment environment}
+  scheduler:
+    <<: *backend
+    command: ["--spring.main.web-application-type=none", "--scheduler.enabled=true"]
+    environment: *database-env
+    deploy:
+      replicas: 2
+  worker:
+    <<: *backend
+    command: ["--spring.main.web-application-type=none", "--worker.enabled=true"]
+    environment: *database-env
+    deploy:
+      replicas: 2
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      BACKEND_HOST: ${BACKEND_HOST:?Set BACKEND_HOST to the backend DNS hostname}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy-config:/config
+    depends_on: [api]
+volumes:
+  db:
+  certificates:
+  caddy-config:
