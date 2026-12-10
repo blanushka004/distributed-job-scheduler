@@ -11,7 +11,7 @@ async function api(path, options = {}) {
   const { signal: parentSignal, ...request } = options;
   const timeout = AbortSignal.timeout(8000);
   const signal = parentSignal ? AbortSignal.any([parentSignal, timeout]) : timeout;
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 'Content-Type': 'application/json', ...request.headers };
   try {
     if (request.method && request.method !== 'GET') {
       const csrf = await api('/csrf', { signal });
@@ -290,6 +290,28 @@ function RunsPage() {
 function RunDetail() {
   const { id } = useParams();
   const { data: run, error, reload } = useResource(`/runs/${encodeURIComponent(id)}`);
+  const navigate = useNavigate();
+  const rerunKey = useRef(null);
+  const [pendingRun, setPendingRun] = useState(null);
+  const [rerunError, setRerunError] = useState(null);
+  async function rerun() {
+    if (rerunKey.current?.id !== id) {
+      rerunKey.current = { id, key: crypto.randomUUID() };
+    }
+    setPendingRun(id);
+    setRerunError(null);
+    try {
+      const next = await api(`/runs/${id}/rerun`, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': rerunKey.current.key }
+      });
+      navigate(`/runs/${next.id}`);
+    } catch (failure) {
+      setRerunError({ id, message: failure.message });
+    } finally {
+      setPendingRun(null);
+    }
+  }
   const timeline = run ? [
     { key: 'queued', title: 'Run queued', time: run.created_at, note: label(run.trigger_type) },
     ...run.attempts.flatMap(attempt => [
@@ -304,7 +326,14 @@ function RunDetail() {
   ].sort((a, b) => a.time.localeCompare(b.time)) : [];
   return <>
     <div className="breadcrumb"><Link to="/runs">Runs</Link> <span>/</span> Run #{id}</div>
-    <PageHeading title={run?.name || `Run #${id}`} description={`Run #${id}`}>{run && <Badge value={run.status} />}</PageHeading>
+    <PageHeading title={run?.name || `Run #${id}`} description={`Run #${id}`}>{run && <div className="actions">
+      <Badge value={run.status} />
+      {run.status === 'FAILED' && <button onClick={rerun} disabled={pendingRun !== null}>
+        {pendingRun === id ? 'Queuing…' : 'Rerun'}
+      </button>}
+    </div>}</PageHeading>
+    {rerunError?.id === id && <p role="alert" className="error">{rerunError.message}</p>}
+    {run?.rerun_of && <p>Rerun of <Link to={`/runs/${run.rerun_of}`}>run #{run.rerun_of}</Link></p>}
     {error && <p role="alert" className="error">{error}</p>}
     {run ? <>
       <div className="summary-grid">

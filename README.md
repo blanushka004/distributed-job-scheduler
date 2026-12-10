@@ -82,8 +82,9 @@ Repeat the scheduler command for a second scheduler. Export `DB_URL`, `DB_USER`,
 | POST | `/api/schedules/{id}/runs` | Trigger a new manual run immediately, including when paused |
 | GET | `/api/runs` | List runs, optionally filtered by `scheduleId` and `status` |
 | GET | `/api/runs/{id}` | Fetch status, ownership, attempts, events, and result |
+| POST | `/api/runs/{id}/rerun` | Queue a new run from a failed run and preserve its scheduled timestamp |
 
-Both POST endpoints accept an optional `Idempotency-Key` of 1–128 letters, digits, periods, underscores, colons, or hyphens. A retry returns the original resource ID and HTTP 201. Schedule creation keys are scoped to the create endpoint. Manual trigger keys are scoped to the individual schedule. Reusing a schedule creation key with different request data returns HTTP 409. Keys remain in PostgreSQL across application restarts.
+All POST endpoints accept an optional `Idempotency-Key` of 1–128 letters, digits, periods, underscores, colons, or hyphens. A retry returns the original resource ID and HTTP 201. Schedule creation keys are scoped to the create endpoint. Manual trigger keys are scoped to the individual schedule. Reusing a schedule creation key with different request data returns HTTP 409. Keys remain in PostgreSQL across application restarts.
 
 Run statuses are `QUEUED`, `RUNNING`, `RETRY_WAIT`, `SUCCEEDED`, and `FAILED`. The dashboard keeps the selected status in the URL. Lists return up to 100 records. Use the last record ID as the next request's `before` parameter. Provide exactly one of `at` (ISO 8601 with an offset) or `cron` (six-field Spring cron in UTC, seconds first).
 

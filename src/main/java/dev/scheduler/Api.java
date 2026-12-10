@@ -100,6 +100,26 @@ class Api {
         return ids.getFirst();
     }
 
+    @PostMapping("/runs/{id}/rerun")
+    @ResponseStatus(HttpStatus.CREATED)
+    Map<String, Long> rerun(@PathVariable long id,
+                            @RequestHeader(name = "Idempotency-Key", required = false) String key) {
+        return Map.of("id", submissions.submit("rerun:" + id, key, "null", () -> {
+            var ids = db.queryForList("""
+                INSERT INTO runs(schedule_id, scheduled_at, trigger_type, max_attempts, rerun_of)
+                SELECT schedule_id, scheduled_at, 'MANUAL', max_attempts, id
+                FROM runs WHERE id = ? AND status = 'FAILED'
+                RETURNING id
+                """, Long.class, id);
+            if (ids.isEmpty()) {
+                found(Boolean.TRUE.equals(db.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM runs WHERE id = ?)", Boolean.class, id)));
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Only failed runs can be rerun");
+            }
+            return ids.getFirst();
+        }));
+    }
+
     @GetMapping("/runs")
     List<JsonNode> runs(@RequestParam(defaultValue = "0") long before,
                        @RequestParam(defaultValue = "0") long scheduleId,
