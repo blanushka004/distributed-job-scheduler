@@ -75,6 +75,7 @@ const formatTime = value => value ? new Intl.DateTimeFormat(undefined, {
 }).format(new Date(value)) : '—';
 
 const label = value => value?.toLowerCase().replaceAll('_', ' ').replace(/^./, first => first.toUpperCase());
+const runStatuses = ['QUEUED', 'RUNNING', 'RETRY_WAIT', 'SUCCEEDED', 'FAILED'];
 const badgeTone = {
   SUCCEEDED: 'green', ACTIVE: 'green', RUNNING: 'blue', RETRY_WAIT: 'amber',
   FAILED: 'red', EXPIRED: 'amber', STALE_COMPLETION_REJECTED: 'red'
@@ -243,7 +244,17 @@ function RunsPage() {
   const [params, setParams] = useSearchParams();
   const scheduleId = Number(params.get('scheduleId') || 0);
   const before = params.get('before') || '';
-  const { data, error, reload } = useResource(`/runs?scheduleId=${scheduleId}&before=${Number(before)}`);
+  const requestedStatus = params.get('status');
+  const status = runStatuses.includes(requestedStatus) ? requestedStatus : '';
+  const query = new URLSearchParams({ scheduleId, before: Number(before), status });
+  const { data, error, reload } = useResource(`/runs?${query}`);
+  function changeStatus(event) {
+    const next = new URLSearchParams(params);
+    next.delete('before');
+    if (event.target.value) next.set('status', event.target.value);
+    else next.delete('status');
+    setParams(next);
+  }
   function change(value) {
     const next = new URLSearchParams(params);
     if (value) next.set('before', value);
@@ -255,8 +266,15 @@ function RunsPage() {
       'Inspect executions, current ownership, and retry timing.'}>
       {scheduleId > 0 && <Link className="button" to="/runs">Show all runs</Link>}
     </PageHeading>
+    <label className="run-filter">
+      Run status
+      <select value={status} onChange={changeStatus}>
+        <option value="">All statuses</option>
+        {runStatuses.map(value => <option key={value} value={value}>{label(value)}</option>)}
+      </select>
+    </label>
     <DataPanel title="Execution history" columns={['Run', 'Scheduled time', 'Status', 'Attempt', 'Current worker', 'Retry at']}
-      data={data} error={error} onRetry={reload} empty="No runs yet" icon={Activity}
+      data={data} error={error} onRetry={reload} empty={status ? "No runs match this status" : "No runs yet"} icon={Activity}
       pagination={<Pagination before={before} data={data} change={change} />}>
       {data?.map(run => <tr key={run.id}>
         <td><Link className="row-title" to={`/runs/${run.id}`}>{run.name}</Link>

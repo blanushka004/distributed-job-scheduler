@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.support.CronExpression;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 @RequestMapping("/api")
 class Api {
+    private static final Set<String> RUN_STATUSES = Set.of("QUEUED", "RUNNING", "RETRY_WAIT", "SUCCEEDED", "FAILED");
     private final JdbcTemplate db;
     private final ObjectMapper json;
     private final Submissions submissions;
@@ -100,13 +102,17 @@ class Api {
 
     @GetMapping("/runs")
     List<JsonNode> runs(@RequestParam(defaultValue = "0") long before,
-                       @RequestParam(defaultValue = "0") long scheduleId) {
+                       @RequestParam(defaultValue = "0") long scheduleId,
+                       @RequestParam(defaultValue = "") String status) {
+        require(status.isEmpty() || RUN_STATUSES.contains(status), "Unknown run status");
         return rows("""
             SELECT row_to_json(r)::text FROM (
                 SELECT r.*, s.name, s.handler FROM runs r JOIN schedules s ON s.id = r.schedule_id
-                WHERE (? = 0 OR r.id < ?) AND (? = 0 OR r.schedule_id = ?) ORDER BY r.id DESC LIMIT 100
+                WHERE (? = 0 OR r.id < ?) AND (? = 0 OR r.schedule_id = ?)
+                  AND (? = '' OR r.status = ?)
+                ORDER BY r.id DESC LIMIT 100
             ) r
-            """, before, before, scheduleId, scheduleId);
+            """, before, before, scheduleId, scheduleId, status, status);
     }
 
     @GetMapping("/runs/{id}")

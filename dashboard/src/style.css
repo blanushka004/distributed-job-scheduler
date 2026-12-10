@@ -81,3 +81,5 @@ form footer { justify-content: flex-end; }
   nav { display: flex; }
   nav a { padding: 7px; gap: 5px; }
 }
+
+.run-filter { display: grid; gap: 4px; width: min(100%, 220px); margin-bottom: 14px; font-size: .875rem; font-weight: 640; }
