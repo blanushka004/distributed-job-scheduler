@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { Activity, CalendarClock, Clock3, Layers3, Play, Plus, X } from 'lucide-react';
 import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import './style.css';
+import { submissionHeaders } from './submissionKeys.mjs';
 
 const apiUnavailable = 'The scheduling API is unavailable. It may be starting up.';
 const apiTimeout = 'The scheduling API is taking longer than expected.';
@@ -113,6 +114,7 @@ const templates = {
 
 function ScheduleForm({ close, onCreated }) {
   const dialog = useRef(null);
+  const submissionKeys = useRef(new Map());
   useEffect(() => {
     const element = dialog.current;
     element.showModal();
@@ -136,10 +138,14 @@ function ScheduleForm({ close, onCreated }) {
         ...(policy === 'SKIP' ? { graceSeconds: Number(fields.get('grace')) } :
           { catchUpLimit: Number(fields.get('limit')) })
       };
-      await api('/schedules', { method: 'POST', body: JSON.stringify({
+      const body = JSON.stringify({
         name: fields.get('name'), handler, payload: JSON.parse(payload),
         maxAttempts: Number(fields.get('attempts')), ...config
-      }) });
+      });
+      await api('/schedules', {
+        method: 'POST', body, headers: submissionHeaders(submissionKeys.current, '/schedules', body)
+      });
+      submissionKeys.current.delete('/schedules');
       onCreated();
     } catch (failure) {
       setError(failure.message);
@@ -196,6 +202,7 @@ function SchedulePage() {
   const { data, error, reload } = useResource(`/schedules?before=${Number(before)}`);
   const [showForm, setShowForm] = useState(false);
   const [actionError, setActionError] = useState('');
+  const submissionKeys = useRef(new Map());
   const [pending, setPending] = useState(null);
   const navigate = useNavigate();
 
@@ -203,10 +210,16 @@ function SchedulePage() {
     setPending(schedule.id);
     setActionError('');
     try {
-      const result = await api(`/schedules/${schedule.id}` + (run ? '/runs' : ''), run ?
-        { method: 'POST' } : { method: 'PATCH', body: JSON.stringify({ paused: !schedule.paused }) });
-      if (run) navigate(`/runs/${result.id}`);
-      else reload();
+      const path = `/schedules/${schedule.id}` + (run ? '/runs' : '');
+      const result = await api(path, run ?
+        { method: 'POST', headers: submissionHeaders(submissionKeys.current, path) } :
+        { method: 'PATCH', body: JSON.stringify({ paused: !schedule.paused }) });
+      if (run) {
+        submissionKeys.current.delete(path);
+        navigate(`/runs/${result.id}`);
+      } else {
+        reload();
+      }
     } catch (failure) {
       setActionError(failure.message);
     } finally {
