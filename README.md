@@ -4,6 +4,17 @@
 
 A local Java 21 and PostgreSQL scheduler with a React dashboard. Run multiple scheduler and worker processes against one database. A **schedule** determines when work is due. A **run** is a single occurrence or manual trigger. An **attempt** is one worker's try at executing a run.
 
+## Project metrics
+
+| Local benchmark | Result |
+| --- | ---: |
+| Job runs | 1,000 |
+| Elapsed time | 21.7 seconds |
+| Average completion rate | 46.1 runs/second |
+| Duplicate committed results | 0 |
+
+The average is 1,000 runs divided by 21.7 seconds. This measurement predates the hosted packaging change. See [repeatable verification and benchmark](#repeatable-verification-and-benchmark) for the test procedure.
+
 ## Problem this solves
 
 A monthly statement is due even when the API process restarts. A worker can lose its connection after computing a statement and later return with stale work. The caller can also time out after submitting the request and have no way to tell whether it was accepted. The platform persists the schedule, deduplicates client retries, and lets a replacement worker finish while the database rejects the expired worker's result.
