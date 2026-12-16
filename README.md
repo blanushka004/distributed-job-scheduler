@@ -24,14 +24,19 @@ For an on-demand statement, send an `Idempotency-Key` with the trigger request. 
 ## Architecture
 
 ```mermaid
-flowchart LR
-    U[React dashboard and API clients] --> A[Spring Boot API]
-    A --> P[(PostgreSQL)]
-    S1[Scheduler A] --> P
-    S2[Scheduler B] --> P
-    W1[Worker A] --> P
-    W2[Worker B] --> P
+flowchart TD
+    UI["React dashboard and API clients"] --> API["Spring Boot API"]
+    API <-->|Schedules, manual runs and history| DB[("PostgreSQL")]
+    S["Scheduler instances"] -->|Lock due schedules and create runs| DB
+    DB -->|Ready runs| W["Worker instances"]
+    W -->|Claim, renew lease and commit result| DB
+    W --> H["Job handlers"]
+    H -->|Outcome| W
 ```
+
+PostgreSQL holds the queue and coordinates the processes. The [scheduler](src/main/java/dev/scheduler/SchedulerLoop.java) creates a run and advances the schedule in one transaction. Each [worker](src/main/java/dev/scheduler/Worker.java) claims a run before executing its handler. The [claim and completion checks](src/main/java/dev/scheduler/Claims.java) reject stale workers after a lease expires or ownership changes.
+
+The local multi-process setup can run several schedulers and workers against one database. The [Render demo](#free-hosted-demo) runs one scheduler and one worker alongside the API.
 
 | State | Stored as | Uniqueness |
 | --- | --- | --- |
