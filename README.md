@@ -4,6 +4,14 @@
 
 A local Java 21 and PostgreSQL scheduler with a React dashboard. Run multiple scheduler and worker processes against one database. A **schedule** determines when work is due. A **run** is a single occurrence or manual trigger. An **attempt** is one worker's try at executing a run.
 
+## Video demo
+
+**[Watch the Distributed Job Scheduler walkthrough (0:53)](https://raw.githubusercontent.com/blanushka004/distributed-job-scheduler/main/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/distributed-job-scheduler/raw/refs/heads/main/docs/demo/walkthrough.mp4)
+
+Schedule a test job, watch it retry after a failure and inspect the committed result.
+
+<a href="https://raw.githubusercontent.com/blanushka004/distributed-job-scheduler/main/docs/demo/walkthrough.mp4"><img src="docs/demo/preview.jpg" alt="Play the Distributed Job Scheduler demo (0:53)" width="540"></a>
+
 ## Project metrics
 
 | Local benchmark | Result |
