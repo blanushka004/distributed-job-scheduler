@@ -6,11 +6,11 @@ A local Java 21 and PostgreSQL scheduler with a React dashboard. Run multiple sc
 
 ## Video demo
 
-**[Watch the Distributed Job Scheduler walkthrough (0:53)](https://raw.githubusercontent.com/blanushka004/distributed-job-scheduler/main/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/distributed-job-scheduler/raw/refs/heads/main/docs/demo/walkthrough.mp4)
+**[Watch the Distributed Job Scheduler walkthrough (0:53)](https://cdn.jsdelivr.net/gh/blanushka004/distributed-job-scheduler@ababbee17f1bc68b5cf8e4999ca78c49fad39d3a/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/distributed-job-scheduler/raw/refs/heads/main/docs/demo/walkthrough.mp4)
 
 Schedule a test job, watch it retry after a failure and inspect the committed result.
 
-<a href="https://raw.githubusercontent.com/blanushka004/distributed-job-scheduler/main/docs/demo/walkthrough.mp4"><img src="docs/demo/preview.jpg" alt="Play the Distributed Job Scheduler demo (0:53)" width="540"></a>
+<a href="https://cdn.jsdelivr.net/gh/blanushka004/distributed-job-scheduler@ababbee17f1bc68b5cf8e4999ca78c49fad39d3a/docs/demo/walkthrough.mp4"><img src="docs/demo/preview.jpg" alt="Play the Distributed Job Scheduler demo (0:53)" width="540"></a>
 
 ## Project metrics
 
