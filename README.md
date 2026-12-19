@@ -4,6 +4,16 @@
 
 A local Java 21 and PostgreSQL scheduler with a React dashboard. Run multiple scheduler and worker processes against one database. A **schedule** determines when work is due. A **run** is a single occurrence or manual trigger. An **attempt** is one worker's try at executing a run.
 
+## Engineering Highlights
+
+- **Distributed coordination:** Multiple scheduler and worker instances coordinated through PostgreSQL row-level locking.
+- **Fault tolerance:** Automatic worker recovery, lease expiration, heartbeats, and exponential retry backoff.
+- **Concurrency control:** Fencing tokens prevent stale workers from committing results.
+- **Idempotency:** Persistent request deduplication and at-most-once result commitment.
+- **Scheduling reliability:** Cron-based scheduling with configurable missed-run recovery policies.
+- **Performance validation:** 1,000 job runs completed in 21.7 seconds with zero duplicate committed results.
+- **Observability:** Interactive dashboard for execution history, worker ownership, retries, and job outcomes.
+
 ## Video demo
 
 **[Watch the Distributed Job Scheduler walkthrough (0:53)](https://cdn.jsdelivr.net/gh/blanushka004/distributed-job-scheduler@ababbee17f1bc68b5cf8e4999ca78c49fad39d3a/docs/demo/walkthrough.mp4)** · [Download MP4](https://github.com/blanushka004/distributed-job-scheduler/raw/refs/heads/main/docs/demo/walkthrough.mp4)
